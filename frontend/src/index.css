@@ -1,0 +1,166 @@
+:root {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: #1f2933;
+  background-color: #f5f7fa;
+}
+
+body {
+  margin: 0;
+}
+
+.container {
+  max-width: 720px;
+  margin: 4rem auto;
+  padding: 2rem;
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.status {
+  color: #52606d;
+  font-size: 0.95rem;
+}
+
+/* ---- Página e card de login (Spec 0004) ---- */
+
+.auth-page {
+  display: flex;
+  min-height: 100vh;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 380px;
+  padding: 2rem;
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.auth-card header {
+  margin-bottom: 1rem;
+  text-align: center;
+}
+
+.auth-card h1 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+.auth-card header p {
+  margin: 0.25rem 0 0;
+  color: #52606d;
+  font-size: 0.95rem;
+}
+
+.auth-card label {
+  margin-top: 0.75rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.auth-card input {
+  padding: 0.65rem 0.75rem;
+  font-size: 1rem;
+  border: 1px solid #cbd2d9;
+  border-radius: 8px;
+}
+
+.auth-card input:focus {
+  outline: 2px solid #2f80ed;
+  outline-offset: 1px;
+}
+
+.field-error {
+  margin: 0;
+  color: #b42318;
+  font-size: 0.85rem;
+}
+
+.success {
+  margin: 0.75rem 0 0;
+  padding: 0.65rem 0.75rem;
+  border-radius: 8px;
+  background: #e6f4ea;
+  color: #137333;
+  font-size: 0.9rem;
+}
+
+.auth-links {
+  margin: 1rem 0 0;
+  text-align: center;
+  font-size: 0.9rem;
+  color: #52606d;
+}
+
+.auth-links a {
+  color: #2f80ed;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.auth-links a:hover {
+  text-decoration: underline;
+}
+
+.api-error {
+  margin: 0.75rem 0 0;
+  padding: 0.65rem 0.75rem;
+  border-radius: 8px;
+  background: #fdecea;
+  color: #b42318;
+  font-size: 0.9rem;
+}
+
+.auth-card button {
+  margin-top: 1.25rem;
+  padding: 0.7rem;
+  font-size: 1rem;
+  font-weight: 600;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.auth-card button.primary {
+  background: #2f80ed;
+  color: #ffffff;
+}
+
+.auth-card button.primary:hover {
+  background: #1f6fd6;
+}
+
+.auth-card button.primary:disabled {
+  background: #9bbff0;
+  cursor: not-allowed;
+}
+
+.auth-card .hint {
+  margin: 1rem 0 0;
+  text-align: center;
+  color: #52606d;
+  font-size: 0.85rem;
+}
+
+button.secondary {
+  padding: 0.6rem 1rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  border: 1px solid #cbd2d9;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1f2933;
+  cursor: pointer;
+}
+
+button.secondary:hover {
+  background: #f0f3f7;
+}
