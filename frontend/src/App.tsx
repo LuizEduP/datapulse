@@ -1,14 +1,19 @@
 import type { ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { isAuthenticated } from "./lib/auth";
-import HomePage from "./pages/HomePage";
+import DashboardPage from "./pages/DashboardPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 
+/** Rota protegida: renderiza o filho apenas com sessão ativa; senão manda para /login. */
 function RequireAuth({ children }: { children: ReactNode }) {
   return isAuthenticated() ? <>{children}</> : <Navigate to="/login" replace />;
 }
 
+/**
+ * SPA raiz (Spec 0004 — autenticação): define as rotas /login, /register e /
+ * (dashboard, protegida por `RequireAuth`); qualquer outra URL volta para /.
+ */
 export default function App() {
   return (
     <BrowserRouter>
@@ -19,7 +24,7 @@ export default function App() {
           path="/"
           element={
             <RequireAuth>
-              <HomePage />
+              <DashboardPage />
             </RequireAuth>
           }
         />

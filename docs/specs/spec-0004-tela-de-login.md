@@ -67,6 +67,10 @@ frontend/src/
     └── HomePage.tsx                # home simples pós-login
 ```
 
+> **Nota:** a `HomePage.tsx` foi substituída depois pelo `DashboardPage.tsx`
+> (dashboard MVP — Spec 0007); o trecho acima registra a estrutura no
+> momento desta spec.
+
 ---
 
 ## 4. API

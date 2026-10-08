@@ -7,7 +7,7 @@ from sqlalchemy import text
 from app.config import settings
 from app.core.seed import seed_demo_user
 from app.database import engine
-from app.routers import auth
+from app.routers import analysis, auth, datasets
 
 
 @asynccontextmanager
@@ -33,6 +33,8 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(analysis.router)
+app.include_router(datasets.router)
 
 
 @app.get("/health")

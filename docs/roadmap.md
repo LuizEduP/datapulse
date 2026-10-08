@@ -32,7 +32,7 @@ Além das Specs, cada fase mantém **Critérios de Saída** e **Dependências e 
 
 | Fase | Nome | Duração estimada | Specs | Funcionalidades |
 |------|------|------------------|-------|-----------------|
-| 0 | Fundação | 1–2 semanas | Spec 0001–0010 | Autenticação, Workspace e Planos (infra adiada para deploy) |
+| 0 | Fundação | 1–2 semanas | Spec 0001–0010, 0058 | Autenticação, Análise exploratória, Workspace e Planos (infra adiada para deploy) |
 | 1 | MVP — Profiling | 4–6 semanas | Spec 0011–0022 | Ingestão, Profiling, Qualidade de Dados, Histórico |
 | 2 | Limpeza de Dados | 4–6 semanas | Spec 0023–0034 | Editor de Pipeline, Transformações, Preview/Exportação |
 | 3 | ML Supervisionado | 4–6 semanas | Spec 0035–0041 | Configuração, Treino, Avaliação |
@@ -64,7 +64,7 @@ Criar a base do produto rodando **100% local** para apresentação: estrutura m�
 
 #### Funcionalidade: Estrutura do Projeto (infra adiada)
 
-- **Spec 0001 — Estrutura mínima do projeto (simplificada):** Infra: pastas `backend/` e `frontend/` com README de execução local (`uvicorn` + `npm run dev`); banco local SQLite com migrações (Alembic). **CA:** projeto sobe localmente seguindo apenas o README. **Prioridade:** P0. **Status:** ✅ Aplicada — ver [spec-0001](../../docs/specs/spec-0001-estrutura-minima-do-projeto.md).
+- **Spec 0001 — Estrutura mínima do projeto (simplificada):** Infra: pastas `backend/` e `frontend/` com README de execução local (`uvicorn` + `npm run dev`); banco local SQLite com migrações (Alembic). **CA:** projeto sobe localmente seguindo apenas o README. **Prioridade:** P0. **Status:** ✅ Aplicada — ver [spec-0001](specs/spec-0001-estrutura-minima-do-projeto.md).
 
 - **Spec 0002 — Ambiente Docker Compose:** **ADIADA** para a fase de deploy/produção. Infra: `docker compose up` com API, Web, PostgreSQL e Redis. **CA:** ambiente reproduzível em máquina nova. **Prioridade:** P2 (não bloqueia).
 
@@ -72,13 +72,17 @@ Criar a base do produto rodando **100% local** para apresentação: estrutura m�
 
 #### Funcionalidade: Autenticação
 
-- **Spec 0004 — Tela de login:** Frontend: página `/login` com campos e-mail/senha, validação e mensagens de erro; API: `POST /auth/login` retorna JWT (access 15 min + refresh 7 dias). **CA:** credencial válida cria sessão; credencial inválida retorna erro genérico. **Prioridade:** P0. **Status:** ✅ Aplicada — ver [spec-0004](../../docs/specs/spec-0004-tela-de-login.md).
+- **Spec 0004 — Tela de login:** Frontend: página `/login` com campos e-mail/senha, validação e mensagens de erro; API: `POST /auth/login` retorna JWT (access 15 min + refresh 7 dias). **CA:** credencial válida cria sessão; credencial inválida retorna erro genérico. **Prioridade:** P0. **Status:** ✅ Aplicada — ver [spec-0004](specs/spec-0004-tela-de-login.md).
 
-- **Spec 0005 — Tela de cadastro:** Frontend: página `/register` com e-mail e senha; API: `POST /auth/register` cria usuário e já associa o plano Free. **CA:** e-mail duplicado retorna erro amigável; senha mínima de 8 caracteres. **Prioridade:** P0. **Status:** ✅ Aplicada — ver [spec-0005](../../docs/specs/spec-0005-tela-de-cadastro.md).
+- **Spec 0005 — Tela de cadastro:** Frontend: página `/register` com e-mail e senha; API: `POST /auth/register` cria usuário e já associa o plano Free. **CA:** e-mail duplicado retorna erro amigável; senha mínima de 8 caracteres. **Prioridade:** P0. **Status:** ✅ Aplicada — ver [spec-0005](specs/spec-0005-tela-de-cadastro.md).
 
-- **Spec 0006 — Logout e renovação de sessão:** Frontend: botão de sair e renovação automática do token; API: `POST /auth/logout` (invalida refresh) e `POST /auth/refresh`. **CA:** refresh rotativo funciona; logout invalida a sessão. **Prioridade:** P0.
+- **Spec 0006 — Logout e renovação de sessão:** Frontend: botão de sair e renovação automática do token; API: `POST /auth/logout` (invalida refresh) e `POST /auth/refresh`. **CA:** refresh rotativo funciona; logout invalida a sessão. **Prioridade:** P0. **Status:** 🟡 Parcial — o botão "Sair" (logout local) já existe na SPA; as rotas `POST /auth/refresh` e `POST /auth/logout` seguem pendentes.
 
-- **Spec 0007 — Recuperação de senha:** Frontend: páginas "esqueci minha senha" e redefinição; API: `POST /auth/forgot-password` e `POST /auth/reset-password` com token de uso único por e-mail. **CA:** link expira em 1 h; token não reutilizável. **Prioridade:** P1.
+- **Spec 0058 — Recuperação de senha:** Frontend: páginas "esqueci minha senha" e redefinição; API: `POST /auth/forgot-password` e `POST /auth/reset-password` com token de uso único por e-mail. **CA:** link expira em 1 h; token não reutilizável. **Prioridade:** P1. *(Renumerada: o **Spec 0007** passou a designar o Dashboard de análise do MVP local — ver abaixo.)*
+
+#### Funcionalidade: Análise exploratória (adiantada no MVP local)
+
+- **Spec 0007 — Dashboard de análise:** Frontend: dashboard com upload de CSV/XLSX, resumo da base, perfis por coluna, gráficos, consulta filtrada, presets de exportação e botão "Sair"; API: análise pontual (`GET /analysis/iris`, `POST /analysis/upload`) e as rotas de `/datasets` (persistência, consulta e export — Specs 0056/0057). **CA:** upload analisa a base e exibe resumo, perfis e gráficos; exportação filtrada em CSV/XLSX. **Prioridade:** P0 (MVP local). **Status:** ✅ Aplicada — sem arquivo de spec; descrição registrada aqui e no [README](../README.md).
 
 #### Funcionalidade: Workspace e Planos
 
@@ -89,10 +93,10 @@ Criar a base do produto rodando **100% local** para apresentação: estrutura m�
 - **Spec 0010 — Landing page institucional:** Frontend: página pública com proposta de valor, planos e CTA de cadastro/login. **CA:** página responsiva e com links funcionais. **Prioridade:** P1.
 
 ### 3.3 Critérios de Saída
-- [ ] Cadastro → login → logout funcionando localmente (`uvicorn` + `npm run dev`).
+- [x] Cadastro → login → logout funcionando localmente (`uvicorn` + `npm run dev`).
 - [ ] Teste automatizado de isolamento entre tenants passando.
-- [ ] Banco SQLite com migrações aplicáveis (Alembic).
-- [ ] README permite subir o projeto local do zero.
+- [x] Banco SQLite com migrações aplicáveis (Alembic).
+- [x] README permite subir o projeto local do zero.
 
 ### 3.4 Dependências e Riscos
 - **Dependências:** nenhuma fase anterior.
@@ -337,7 +341,22 @@ Fase 0 ──────► Fase 1 ──────► Fase 2 ─────
 
 ## 11. Próximos Passos
 
-1. Fechar o **backlog detalhado** da Fase 0, começando pelas Specs 0004–0010 (login, cadastro, sessão, workspace, plano, landing).
+1. Fechar o **backlog detalhado** da Fase 0, começando pelas Specs 0004–0010 (login, cadastro, sessão, dashboard, workspace, plano, landing) e Spec 0058 (recuperação de senha).
 2. Definir **stack final** e iniciar a estrutura mínima (`backend/` + `frontend/` rodando localmente com SQLite).
 3. Prototipar as **telas principais** do fluxo (importação → profiling → limpeza).
 4. Deixar Docker/CI/CD (Specs 0002–0003) para a fase de deploy/produção, antes do lançamento comercial.
+
+---
+
+## 12. Specs Adiantadas no MVP Local (0056–0057)
+
+Evoluções priorizadas durante o desenvolvimento do MVP local, fora da numeração original das fases (a numeração global permanece contínua a partir da Spec 0055):
+
+| Spec | Nome | Origem no roadmap | Status |
+|------|------|-------------------|--------|
+| **0056** | Persistência e listagem de datasets | Pré-requisito da Fase 1 (Spec 0011 — upload) | ✅ Aplicada |
+| **0057** | Exportação customizada de planilhas (colunas + filtros + presets) | Evolução da Fase 2 (Spec 0032 — exportação de relatórios) | ✅ Aplicada |
+
+**Justificativa:** o upload era stateless (arquivo descartado após a análise), o que impedia voltar a uma base, exportar ou usar múltiplas bases — e a Spec 0032 previa exportação genérica, sem seleção de colunas/filtros. A persistência (0056) foi o pré-requisito natural para a exportação customizada (0057).
+
+Detalhes em [`specs/spec-0056-persistencia-e-listagem-de-datasets.md`](specs/spec-0056-persistencia-e-listagem-de-datasets.md) e [`specs/spec-0057-exportacao-customizada-de-planilhas.md`](specs/spec-0057-exportacao-customizada-de-planilhas.md).

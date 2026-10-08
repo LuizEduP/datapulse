@@ -10,6 +10,10 @@ type FieldErrors = {
   password?: string;
 };
 
+/**
+ * Tela de cadastro (Spec 0003): valida e-mail e senha mínima de 8 caracteres,
+ * chama `POST /api/auth/register` e, no sucesso, leva para o login com mensagem.
+ */
 export default function RegisterPage() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
@@ -23,6 +27,7 @@ export default function RegisterPage() {
     return <Navigate to="/" replace />;
   }
 
+  /** Valida e-mail/senha no cliente (senha ≥ 8); preenche `fieldErrors`. */
   function validate(): boolean {
     const errors: FieldErrors = {};
     const trimmedEmail = email.trim();
@@ -43,6 +48,7 @@ export default function RegisterPage() {
     return Object.keys(errors).length === 0;
   }
 
+  /** Envia o cadastro à API; no sucesso redireciona ao login com mensagem de êxito. */
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setApiError(null);

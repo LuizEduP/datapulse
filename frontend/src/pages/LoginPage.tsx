@@ -13,6 +13,10 @@ type LocationState = {
   message?: string;
 };
 
+/**
+ * Tela de login (Spec 0004): valida os campos no cliente, chama
+ * `POST /api/auth/login` e, no sucesso, guarda a sessão e entra no dashboard.
+ */
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -28,6 +32,7 @@ export default function LoginPage() {
     return <Navigate to="/" replace />;
   }
 
+  /** Valida e-mail/senha no cliente; preenche `fieldErrors` e diz se pode enviar. */
   function validate(): boolean {
     const errors: FieldErrors = {};
     const trimmedEmail = email.trim();
@@ -46,6 +51,7 @@ export default function LoginPage() {
     return Object.keys(errors).length === 0;
   }
 
+  /** Envia o login à API; no sucesso salva a sessão e navega para o dashboard. */
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setApiError(null);

@@ -133,4 +133,4 @@ Acesse http://localhost:5173.
 
 - **Spec 0004 — Tela de login:** ✅ aplicada — ver [spec-0004](spec-0004-tela-de-login.md).
 - **Spec 0005 — Tela de cadastro:** ✅ aplicada — ver [spec-0005](spec-0005-tela-de-cadastro.md).
-- **Spec 0006 — Logout e renovação de sessão** (próxima).
+- **Spec 0006 — Logout e renovação de sessão** (parcial: logout local na SPA pronto; `POST /auth/refresh` e `POST /auth/logout` pendentes — ver [roadmap](../roadmap.md)).

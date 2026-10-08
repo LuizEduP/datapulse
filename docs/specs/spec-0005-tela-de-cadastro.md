@@ -110,12 +110,14 @@ pip install -r requirements-dev.txt
 pytest tests/ -v
 ```
 
-- 19 testes no total (11 da Spec 0004 + 8 da Spec 0005).
-- Cobertura: **82%** do pacote `app` (100% nos módulos de auth/register).
+- Hoje a suite do backend tem **48 testes** e cobertura de **~87%** do
+  pacote `app` (na entrega desta spec: 19 testes — 11 da Spec 0004 + 8 da
+  Spec 0005 — e cobertura de 82%, com 100% nos módulos de auth/register).
 
 ---
 
 ## 7. Próximos Passos
 
 - **Spec 0006 — Logout e renovação de sessão:** `POST /auth/logout` (invalida refresh) e `POST /auth/refresh`.
-- **Spec 0007 — Recuperação de senha** (P1).
+- **Spec 0058 — Recuperação de senha** (P1) — renumerada; o 0007 passou a
+  designar o Dashboard de análise do MVP local (ver [roadmap](../roadmap.md)).

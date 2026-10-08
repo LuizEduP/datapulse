@@ -14,3 +14,8 @@ dist/
 # IDE
 .vscode/
 .idea/
+
+# Artefatos de execução local (testes/servidores)
+*.log
+.coverage
+.pytest_cache/
