@@ -1,134 +1,187 @@
-"""Testes da Spec 0004 — Tela de login.
-
-Critérios de aceite:
-- Credencial válida cria sessão (retorna access + refresh).
-- Credencial inválida retorna erro genérico (mesmo para e-mail inexistente).
-- Access token expira em 15 min; refresh token expira em 7 dias.
-"""
+"""Testes da Spec 0059 — login com Google e rotas protegidas."""
 
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import jwt
+import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
 
 from app.config import settings
-from app.core.security import create_access_token, create_refresh_token
+from app.core import security
+from app.core.security import (
+    GoogleUnavailable,
+    InvalidGoogleToken,
+    create_access_token,
+    decode_access_token,
+)
 from app.models import User
 
-LOGIN_URL = "/auth/login"
-INVALID_CREDENTIALS = "E-mail ou senha inválidos."
+LOGIN_URL = "/auth/google"
+CLIENT_ID = "teste.apps.googleusercontent.com"
+CLAIMS = {
+    "sub": "google-123",
+    "email": "Carla@Example.com",
+    "email_verified": True,
+    "name": "Carla Dias",
+    "picture": "https://example.com/foto.png",
+}
 
 
-class TestLogin:
-    def test_credenciais_validas_criam_sessao(self, client, user):
-        response = client.post(
-            LOGIN_URL,
-            json={"email": "ana@example.com", "password": "senha-forte"},
-        )
+@pytest.fixture(autouse=True)
+def configured_client_id(monkeypatch):
+    monkeypatch.setattr(settings, "google_client_id", CLIENT_ID)
+
+
+def _google_returns(monkeypatch, claims=None, error=None):
+    def fake(_credential):
+        if error:
+            raise error
+        return dict(claims)
+
+    monkeypatch.setattr("app.routers.auth.verify_google_token", fake)
+
+
+class TestGoogleLogin:
+    def test_config_informa_o_client_id(self, anon_client):
+        assert anon_client.get("/auth/config").json() == {"google_client_id": CLIENT_ID}
+
+    def test_primeiro_acesso_cria_usuario_e_sessao(self, anon_client, db_session, monkeypatch):
+        _google_returns(monkeypatch, CLAIMS)
+
+        response = anon_client.post(LOGIN_URL, json={"credential": "token"})
 
         assert response.status_code == 200
         body = response.json()
-        assert body["token_type"] == "bearer"
-        assert body["access_token"]
-        assert body["refresh_token"]
-        assert body["expires_in"] == settings.access_token_expire_minutes * 60
-        assert body["user"]["email"] == "ana@example.com"
+        assert body["user"]["email"] == "carla@example.com"
+        assert body["user"]["name"] == "Carla Dias"
+        token = body["access_token"]
+        listed = anon_client.get("/datasets", headers={"Authorization": f"Bearer {token}"})
+        assert listed.status_code == 200
 
-    def test_email_case_insensitive(self, client, user):
-        response = client.post(
-            LOGIN_URL,
-            json={"email": "ANA@Example.com", "password": "senha-forte"},
-        )
+    def test_segundo_acesso_reutiliza_o_usuario(self, anon_client, db_session, monkeypatch):
+        _google_returns(monkeypatch, CLAIMS)
 
-        assert response.status_code == 200
-        assert response.json()["user"]["email"] == "ana@example.com"
+        first = anon_client.post(LOGIN_URL, json={"credential": "token"}).json()
+        second = anon_client.post(LOGIN_URL, json={"credential": "token"}).json()
 
-    def test_senha_invalida_retorna_erro_generico(self, client, user):
-        response = client.post(
-            LOGIN_URL,
-            json={"email": "ana@example.com", "password": "senha-errada"},
-        )
+        assert first["user"]["id"] == second["user"]["id"]
+        assert db_session.query(User).count() == 1
 
-        assert response.status_code == 401
-        assert response.json()["detail"] == INVALID_CREDENTIALS
-
-    def test_email_inexistente_retorna_mesmo_erro_generico(self, client, user):
-        """Não pode vazar se o e-mail existe ou não (anti-enumeração)."""
-        response = client.post(
-            LOGIN_URL,
-            json={"email": "nao-existe@example.com", "password": "senha-forte"},
-        )
-
-        assert response.status_code == 401
-        assert response.json()["detail"] == INVALID_CREDENTIALS
-
-    def test_email_invalido_e_rejeitado_pela_validacao(self, client):
-        response = client.post(
-            LOGIN_URL,
-            json={"email": "nao-e-email", "password": "senha-forte"},
-        )
-
-        assert response.status_code == 422
-
-    def test_usuario_desativado_nao_loga(self, client, db_session, user):
-        db_user = db_session.get(User, user.id)
-        db_user.is_active = False
+    def test_conta_antiga_com_mesmo_email_e_vinculada(self, anon_client, db_session, monkeypatch):
+        old = User(email="carla@example.com")
+        db_session.add(old)
         db_session.commit()
+        _google_returns(monkeypatch, CLAIMS)
 
-        response = client.post(
-            LOGIN_URL,
-            json={"email": "ana@example.com", "password": "senha-forte"},
+        body = anon_client.post(LOGIN_URL, json={"credential": "token"}).json()
+
+        assert body["user"]["id"] == old.id
+
+    def test_email_ligado_a_outra_conta_google(self, anon_client, monkeypatch):
+        _google_returns(monkeypatch, CLAIMS)
+        anon_client.post(LOGIN_URL, json={"credential": "token"})
+        _google_returns(monkeypatch, {**CLAIMS, "sub": "outra-conta"})
+
+        assert anon_client.post(LOGIN_URL, json={"credential": "token"}).status_code == 409
+
+    def test_usuario_desativado_nao_entra(self, anon_client, db_session, monkeypatch):
+        db_session.add(User(email="carla@example.com", google_sub="google-123", is_active=False))
+        db_session.commit()
+        _google_returns(monkeypatch, CLAIMS)
+
+        assert anon_client.post(LOGIN_URL, json={"credential": "token"}).status_code == 401
+
+    def test_token_google_invalido(self, anon_client, monkeypatch):
+        _google_returns(monkeypatch, error=InvalidGoogleToken())
+        assert anon_client.post(LOGIN_URL, json={"credential": "x"}).status_code == 401
+
+    def test_google_indisponivel(self, anon_client, monkeypatch):
+        _google_returns(monkeypatch, error=GoogleUnavailable())
+        assert anon_client.post(LOGIN_URL, json={"credential": "x"}).status_code == 503
+
+    def test_sem_client_id_configurado(self, anon_client, monkeypatch):
+        monkeypatch.setattr(settings, "google_client_id", "")
+        assert anon_client.post(LOGIN_URL, json={"credential": "x"}).status_code == 503
+
+
+class TestVerificacaoDoIdToken:
+    """`verify_google_token` com uma chave RSA local no lugar da chave do Google."""
+
+    @pytest.fixture()
+    def sign(self, monkeypatch):
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        monkeypatch.setattr(
+            security._google_keys,
+            "get_signing_key_from_jwt",
+            lambda _token: SimpleNamespace(key=key.public_key()),
         )
 
+        def make(**changes):
+            now = datetime.now(timezone.utc)
+            payload = {
+                **CLAIMS,
+                "iss": "https://accounts.google.com",
+                "aud": CLIENT_ID,
+                "iat": now,
+                "exp": now + timedelta(minutes=5),
+                **changes,
+            }
+            return jwt.encode(payload, key, algorithm="RS256")
+
+        return make
+
+    def test_token_valido(self, sign):
+        assert security.verify_google_token(sign())["sub"] == "google-123"
+
+    @pytest.mark.parametrize(
+        "changes",
+        [
+            {"aud": "outro-app"},
+            {"iss": "https://impostor.example.com"},
+            {"exp": datetime(2000, 1, 1, tzinfo=timezone.utc)},
+            {"email_verified": False},
+        ],
+    )
+    def test_token_rejeitado(self, sign, changes):
+        with pytest.raises(InvalidGoogleToken):
+            security.verify_google_token(sign(**changes))
+
+    def test_token_malformado(self):
+        with pytest.raises(InvalidGoogleToken):
+            security.verify_google_token("nao-e-um-jwt")
+
+
+class TestRotasProtegidas:
+    @pytest.mark.parametrize(
+        "method,url",
+        [
+            ("get", "/datasets"),
+            ("post", "/datasets/iris"),
+            ("get", "/datasets/1"),
+            ("delete", "/datasets/1"),
+            ("get", "/datasets/1/analysis"),
+            ("get", "/datasets/1/comments"),
+            ("get", "/datasets/1/presets"),
+            ("get", "/analysis/iris"),
+        ],
+    )
+    def test_sem_token_retorna_401(self, anon_client, method, url):
+        assert getattr(anon_client, method)(url).status_code == 401
+
+    def test_token_adulterado_retorna_401(self, anon_client, user):
+        token = create_access_token(str(user.id)) + "x"
+        response = anon_client.get("/datasets", headers={"Authorization": f"Bearer {token}"})
         assert response.status_code == 401
-        assert response.json()["detail"] == INVALID_CREDENTIALS
 
+    def test_token_carrega_o_id_do_usuario(self):
+        assert decode_access_token(create_access_token("7")) == 7
 
-class TestTokens:
-    def test_access_token_expira_em_15_minutos(self):
-        token = create_access_token("42")
-        payload = jwt.decode(
-            token, settings.jwt_secret_key, algorithms=[settings.jwt_algorithm]
+    def test_token_de_outro_tipo_e_rejeitado(self):
+        token = jwt.encode(
+            {"sub": "1", "type": "refresh", "exp": datetime.now(timezone.utc) + timedelta(days=1)},
+            settings.jwt_secret_key,
+            algorithm=settings.jwt_algorithm,
         )
-
-        expires_at = datetime.fromtimestamp(payload["exp"], tz=timezone.utc)
-        issued_at = datetime.fromtimestamp(payload["iat"], tz=timezone.utc)
-
-        assert payload["type"] == "access"
-        assert expires_at - issued_at == timedelta(
-            minutes=settings.access_token_expire_minutes
-        )
-
-    def test_refresh_token_expira_em_7_dias(self):
-        token = create_refresh_token("42")
-        payload = jwt.decode(
-            token, settings.jwt_secret_key, algorithms=[settings.jwt_algorithm]
-        )
-
-        expires_at = datetime.fromtimestamp(payload["exp"], tz=timezone.utc)
-        issued_at = datetime.fromtimestamp(payload["iat"], tz=timezone.utc)
-
-        assert payload["type"] == "refresh"
-        assert expires_at - issued_at == timedelta(days=settings.refresh_token_expire_days)
-
-    def test_access_token_contem_subject_do_usuario(self):
-        token = create_access_token("7")
-        payload = jwt.decode(
-            token, settings.jwt_secret_key, algorithms=[settings.jwt_algorithm]
-        )
-
-        assert payload["sub"] == "7"
-
-
-class TestSecurity:
-    def test_hash_e_verificacao_de_senha(self):
-        from app.core.security import hash_password, verify_password
-
-        hashed = hash_password("minha-senha")
-        assert hashed != "minha-senha"
-        assert verify_password("minha-senha", hashed)
-        assert not verify_password("senha-errada", hashed)
-
-    def test_hash_e_salgado(self):
-        from app.core.security import hash_password
-
-        assert hash_password("mesma-senha") != hash_password("mesma-senha")
+        with pytest.raises(jwt.InvalidTokenError):
+            decode_access_token(token)

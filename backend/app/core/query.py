@@ -58,14 +58,39 @@ def _as_number(value, *, label: str) -> float:
         raise QueryError(f"O filtro {label} precisa de um valor numérico.") from None
 
 
+_TRUE_WORDS = {"true", "verdadeiro", "sim", "v", "1"}
+_FALSE_WORDS = {"false", "falso", "não", "nao", "f", "0"}
+
+
+def _is_boolean(series: pd.Series) -> bool:
+    """Inclui colunas booleanas com vazios, que o pandas guarda como `object`."""
+    return (
+        pd.api.types.is_bool_dtype(series.dtype)
+        or pd.api.types.infer_dtype(series, skipna=True) == "boolean"
+    )
+
+
+def _as_bool(value) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)) and value in (0, 1):
+        return bool(value)
+    text = str(value).strip().casefold()
+    if text in _TRUE_WORDS:
+        return True
+    if text in _FALSE_WORDS:
+        return False
+    raise QueryError("Em coluna booleana, use verdadeiro ou falso.")
+
+
 def _eq_mask(series: pd.Series, value) -> pd.Series:
     """Máscara de igualdade adequada ao tipo da coluna."""
+    if _is_boolean(series):
+        return series.eq(_as_bool(value)).fillna(False).astype(bool)
     if pd.api.types.is_numeric_dtype(series.dtype):
         number = _as_number(value, label="de igualdade")
         return pd.to_numeric(series, errors="coerce").eq(number)
-    if isinstance(value, bool):
-        return series.eq(value)
-    # Texto/data: compara como string, sem case-sensitivity em booleanos.
+    # Texto/data: compara como string.
     return series.astype("string").eq(str(value)).fillna(False)
 
 
@@ -130,16 +155,52 @@ def select_columns(df: pd.DataFrame, columns: Sequence[str] | None) -> pd.DataFr
     return df[list(columns)]
 
 
+# Início de texto que planilhas interpretam como fórmula.
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _neutralize_formula(value):
+    """Prefixa com apóstrofo textos que seriam executados ao abrir o CSV.
+
+    As bases são compartilhadas entre usuários, então quem baixa não deve
+    executar fórmulas escritas por quem enviou. Números ficam intactos.
+    """
+    if not isinstance(value, str) or not value.startswith(_FORMULA_PREFIXES):
+        return value
+    try:
+        float(value.replace(",", "."))
+        return value
+    except ValueError:
+        return "'" + value
+
+
+def _safe_for_csv(df: pd.DataFrame) -> pd.DataFrame:
+    safe = df.copy()
+    for index in range(safe.shape[1]):
+        column = safe.iloc[:, index]
+        if column.dtype == object or isinstance(column.dtype, pd.StringDtype):
+            safe.isetitem(index, column.map(_neutralize_formula, na_action="ignore"))
+    safe.columns = [_neutralize_formula(name) for name in safe.columns]
+    return safe
+
+
 def build_export(df: pd.DataFrame, export_format: str) -> tuple[bytes, str]:
     """Gera o arquivo de exportação e devolve `(bytes, media_type)`.
 
     CSV sai com BOM (`utf-8-sig`) para o Excel abrir acentos corretamente.
     """
     if export_format == "csv":
-        return df.to_csv(index=False).encode("utf-8-sig"), "text/csv; charset=utf-8"
+        text = _safe_for_csv(df).to_csv(index=False)
+        return text.encode("utf-8-sig"), "text/csv; charset=utf-8"
     if export_format == "xlsx":
         buffer = BytesIO()
-        df.to_excel(buffer, index=False, engine="openpyxl")
+        with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
+            df.to_excel(writer, index=False, sheet_name="Sheet1")
+            # Mantém o texto original, mas gravado como texto e não como fórmula.
+            for row in writer.sheets["Sheet1"].iter_rows():
+                for cell in row:
+                    if cell.data_type == "f":
+                        cell.data_type = "s"
         return (
             buffer.getvalue(),
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

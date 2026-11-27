@@ -174,13 +174,14 @@ class TestHistograma:
         widths = {item["end"] - item["start"] for item in hist}
         assert len(widths) == 1
 
-    def test_intervalo_inteiro_pequeno_usa_largura_1(self):
-        values = np.arange(18, 26)  # 18..25
+    def test_intervalo_inteiro_pequeno_tem_uma_barra_por_valor(self):
+        # Notas 0..10: os dois maiores valores não podem cair na mesma barra.
+        values = np.array([0, 0, 5, 9, 9, 10, 10, 10])
         hist = build_histogram(values, bins=10)
 
-        assert all(item["end"] - item["start"] == 1 for item in hist)
-        assert hist[0]["start"] == 18
-        assert hist[-1]["end"] == 25
+        assert [item["start"] for item in hist] == list(range(11))
+        assert all(item["start"] == item["end"] for item in hist)
+        assert (hist[9]["count"], hist[10]["count"]) == (2, 3)
         assert sum(item["count"] for item in hist) == len(values)
 
     def test_coluna_decimal_usa_largura_redonda(self):

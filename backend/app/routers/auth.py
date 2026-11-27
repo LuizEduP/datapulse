@@ -1,15 +1,8 @@
-"""Rotas de autenticação.
+"""Rotas de autenticação — Spec 0059: login somente com Google.
 
-Spec 0004 — Tela de login:
-- `POST /auth/login` valida e-mail/senha e retorna um par de tokens JWT
-  (access de 15 min + refresh de 7 dias).
-- Credenciais inválidas retornam sempre o mesmo erro genérico, sem revelar
-  se o e-mail existe ou a senha está errada.
-
-Spec 0005 — Tela de cadastro:
-- `POST /auth/register` cria o usuário (senha mínima de 8 caracteres) e o
-  associa ao plano Free.
-- E-mail duplicado retorna 409 com mensagem amigável.
+- `GET /auth/config` informa o ID do cliente OAuth ao frontend.
+- `POST /auth/google` valida o ID token do Google, cria o usuário no primeiro
+  acesso e devolve o access token da API.
 """
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -18,77 +11,68 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.core.security import (
+    GoogleUnavailable,
+    InvalidGoogleToken,
     create_access_token,
-    create_refresh_token,
-    hash_password,
-    verify_password,
+    verify_google_token,
 )
 from app.database import get_db
 from app.models import User
-from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse, UserOut
+from app.schemas.auth import AuthConfig, GoogleLoginRequest, TokenResponse, UserOut
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-# Mensagem única para qualquer falha de credencial (não enumerar usuários).
-INVALID_CREDENTIALS = "E-mail ou senha inválidos."
-EMAIL_ALREADY_REGISTERED = "Este e-mail já está cadastrado. Faça login ou use outro e-mail."
+NOT_CONFIGURED = "Login com Google não configurado: defina GOOGLE_CLIENT_ID em backend/.env."
+LOGIN_FAILED = "Não foi possível validar o login com o Google. Tente novamente."
+GOOGLE_OFFLINE = "Não foi possível falar com o Google agora. Tente novamente em instantes."
+EMAIL_IN_USE = "Este e-mail já está ligado a outra conta Google."
+NOT_ALLOWED = "Este e-mail não está autorizado a entrar neste site."
 
 
-@router.post(
-    "/login",
-    response_model=TokenResponse,
-    status_code=status.HTTP_200_OK,
-    summary="Autentica o usuário e retorna tokens JWT",
-)
-def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse:
-    """Valida as credenciais e cria a sessão (access + refresh token)."""
-    email = payload.email.lower()
-    user = db.scalar(select(User).where(User.email == email))
-
-    # Mesma resposta para usuário inexistente, senha errada ou usuário
-    # desativado: não vazar informação sobre quais e-mails existem.
-    if user is None or not user.is_active or not verify_password(payload.password, user.hashed_password):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=INVALID_CREDENTIALS,
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    access_token = create_access_token(str(user.id))
-    refresh_token = create_refresh_token(str(user.id))
-
-    return TokenResponse(
-        access_token=access_token,
-        refresh_token=refresh_token,
-        expires_in=settings.access_token_expire_minutes * 60,
-        user=UserOut.model_validate(user),
-    )
+@router.get("/config", response_model=AuthConfig, summary="Configuração pública do login")
+def auth_config() -> AuthConfig:
+    return AuthConfig(google_client_id=settings.google_client_id)
 
 
-@router.post(
-    "/register",
-    response_model=UserOut,
-    status_code=status.HTTP_201_CREATED,
-    summary="Cria um novo usuário no plano Free",
-)
-def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> UserOut:
-    """Cria o usuário com senha hasheada e plano Free.
+@router.post("/google", response_model=TokenResponse, summary="Entra com a conta Google")
+def google_login(payload: GoogleLoginRequest, db: Session = Depends(get_db)) -> TokenResponse:
+    if not settings.google_client_id:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=NOT_CONFIGURED)
 
-    A senha mínima (8 caracteres) e o formato de e-mail são validados pelo
-    schema `RegisterRequest` (422 em caso de violação).
-    """
-    email = payload.email.lower()
+    try:
+        claims = verify_google_token(payload.credential)
+    except GoogleUnavailable:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=GOOGLE_OFFLINE) from None
+    except InvalidGoogleToken:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail=LOGIN_FAILED) from None
 
-    existing = db.scalar(select(User).where(User.email == email))
-    if existing is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=EMAIL_ALREADY_REGISTERED,
-        )
+    sub = claims["sub"]
+    email = claims["email"].lower()
+    if not settings.is_email_allowed(email):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail=NOT_ALLOWED)
 
-    user = User(email=email, hashed_password=hash_password(payload.password))
-    db.add(user)
+    user = db.scalar(select(User).where(User.google_sub == sub))
+    if user is None:
+        user = db.scalar(select(User).where(User.email == email))
+        if user is None:
+            user = User(email=email)
+            db.add(user)
+        elif user.google_sub is not None:
+            raise HTTPException(status.HTTP_409_CONFLICT, detail=EMAIL_IN_USE)
+        # Conta nova ou conta antiga (e-mail/senha) com o mesmo e-mail verificado.
+        user.google_sub = sub
+
+    if user.is_active is False:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail=LOGIN_FAILED)
+
+    # Nome e foto são públicos nas telas; o e-mail nunca é exibido a terceiros.
+    user.name = (claims.get("name") or "Usuário")[:255]
+    user.picture = claims.get("picture")
     db.commit()
     db.refresh(user)
 
-    return UserOut.model_validate(user)
+    return TokenResponse(
+        access_token=create_access_token(str(user.id)),
+        expires_in=settings.access_token_expire_minutes * 60,
+        user=UserOut.model_validate(user),
+    )

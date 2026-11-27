@@ -1,35 +1,34 @@
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
-class LoginRequest(BaseModel):
-    """Corpo da requisição de login."""
+class GoogleLoginRequest(BaseModel):
+    """ID token devolvido pelo botão "Fazer login com o Google"."""
 
-    email: EmailStr
-    password: str
+    credential: str = Field(min_length=1, max_length=8192)
 
 
-class RegisterRequest(BaseModel):
-    """Corpo da requisição de cadastro (Spec 0005)."""
+class AuthConfig(BaseModel):
+    """Configuração pública de que a tela de login precisa."""
 
-    email: EmailStr
-    password: str = Field(min_length=8)
+    google_client_id: str
 
 
 class UserOut(BaseModel):
-    """Dados públicos do usuário retornados nas respostas de auth."""
+    """Dados do próprio usuário retornados no login."""
 
     id: int
-    email: EmailStr
+    email: str
+    name: str
+    picture: str | None = None
     plan: str
 
     model_config = ConfigDict(from_attributes=True)
 
 
 class TokenResponse(BaseModel):
-    """Resposta do login com o par de tokens JWT."""
+    """Resposta do login com o access token da API."""
 
     access_token: str
-    refresh_token: str
     token_type: str = "bearer"
     expires_in: int
     user: UserOut

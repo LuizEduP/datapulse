@@ -1,27 +1,13 @@
-from contextlib import asynccontextmanager
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
 from app.config import settings
-from app.core.seed import seed_demo_user
 from app.database import engine
 from app.routers import analysis, auth, datasets
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    """Executado no start da API.
-
-    Cria o usuário de demonstração (Spec 0004) para a apresentação local,
-    enquanto o cadastro real (Spec 0005) não existe.
-    """
-    seed_demo_user()
-    yield
-
-
-app = FastAPI(title=settings.app_name, lifespan=lifespan)
+app = FastAPI(title=settings.app_name)
 
 # Durante o desenvolvimento local, o frontend roda em http://localhost:5173.
 app.add_middleware(

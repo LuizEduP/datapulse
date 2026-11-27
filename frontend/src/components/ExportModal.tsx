@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ColumnProfile } from "../lib/analysis";
+import { apiFetch } from "../lib/api";
 import {
   DatasetFilter,
   DatasetOut,
@@ -11,6 +12,7 @@ import {
   OP_LABELS,
   opsForKind,
 } from "../lib/datasets";
+import { plural } from "../lib/format";
 
 /** Rascunho de filtro com valores sempre como string (inputs da UI). */
 type FilterDraft = {
@@ -124,7 +126,7 @@ export default function ExportModal({ dataset, profiles, onClose }: Props) {
 
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      fetch(`/api/datasets/${dataset.id}/query`, {
+      apiFetch(`/datasets/${dataset.id}/query`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ columns: selectedColumns, filters: built.filters }),
@@ -155,7 +157,7 @@ export default function ExportModal({ dataset, profiles, onClose }: Props) {
   }, [selectedColumns, drafts, dataset.id]);
 
   useEffect(() => {
-    fetch(`/api/datasets/${dataset.id}/presets`)
+    apiFetch(`/datasets/${dataset.id}/presets`)
       .then((response) => (response.ok ? response.json() : []))
       .then((data) => setPresets(data as ExportPresetOut[]))
       .catch(() => setPresets([]));
@@ -192,7 +194,12 @@ export default function ExportModal({ dataset, profiles, onClose }: Props) {
     setDrafts((current) =>
       current.map((draft, i) =>
         i === index
-          ? { ...draft, column, op: ops.includes(draft.op) ? draft.op : ops[0] }
+          ? {
+              ...draft,
+              column,
+              op: ops.includes(draft.op) ? draft.op : ops[0],
+              value: "",
+            }
           : draft,
       ),
     );
@@ -211,7 +218,7 @@ export default function ExportModal({ dataset, profiles, onClose }: Props) {
       return;
     }
     try {
-      const response = await fetch(`/api/datasets/${dataset.id}/presets`, {
+      const response = await apiFetch(`/datasets/${dataset.id}/presets`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -250,8 +257,8 @@ export default function ExportModal({ dataset, profiles, onClose }: Props) {
   /** Remove um preset salvo no backend e da lista exibida. */
   async function removePreset(preset: ExportPresetOut) {
     try {
-      const response = await fetch(
-        `/api/datasets/${dataset.id}/presets/${preset.id}`,
+      const response = await apiFetch(
+        `/datasets/${dataset.id}/presets/${preset.id}`,
         { method: "DELETE" },
       );
       if (!response.ok) throw new Error();
@@ -279,7 +286,7 @@ export default function ExportModal({ dataset, profiles, onClose }: Props) {
     setExporting(true);
     setExportError(null);
     try {
-      const response = await fetch(`/api/datasets/${dataset.id}/export`, {
+      const response = await apiFetch(`/datasets/${dataset.id}/export`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -330,7 +337,8 @@ export default function ExportModal({ dataset, profiles, onClose }: Props) {
           <div>
             <h3>Exportar planilha</h3>
             <p className="status">
-              {dataset.filename} · {dataset.row_count} linhas · {dataset.column_count} colunas
+              {dataset.filename} · {plural(dataset.row_count, "linha", "linhas")} ·{" "}
+              {plural(dataset.column_count, "coluna", "colunas")}
             </p>
           </div>
           <button className="secondary" type="button" onClick={onClose}>
@@ -418,7 +426,20 @@ export default function ExportModal({ dataset, profiles, onClose }: Props) {
                     />
                   </>
                 ) : (
-                  needsValue && (
+                  needsValue &&
+                  (kindByColumn.get(draft.column)?.kind === "boolean" ? (
+                    <select
+                      aria-label="Valor do filtro"
+                      value={draft.value}
+                      onChange={(event) =>
+                        updateDraft(index, { value: event.target.value })
+                      }
+                    >
+                      <option value="">escolha</option>
+                      <option value="true">Verdadeiro</option>
+                      <option value="false">Falso</option>
+                    </select>
+                  ) : (
                     <input
                       type={
                         kindByColumn.get(draft.column)?.kind === "number"
@@ -432,7 +453,7 @@ export default function ExportModal({ dataset, profiles, onClose }: Props) {
                         updateDraft(index, { value: event.target.value })
                       }
                     />
-                  )
+                  ))
                 )}
                 <button
                   className="secondary"
@@ -455,7 +476,9 @@ export default function ExportModal({ dataset, profiles, onClose }: Props) {
         <section className="modal-section">
           <h4>
             Pré-visualização{" "}
-            {preview && <span className="badge">{preview.total_rows} linhas</span>}
+            {preview && (
+              <span className="badge">{plural(preview.total_rows, "linha", "linhas")}</span>
+            )}
           </h4>
           {previewError && (
             <p className="api-error" role="alert">
@@ -498,7 +521,8 @@ export default function ExportModal({ dataset, profiles, onClose }: Props) {
           )}
           {preview?.truncated && (
             <p className="chart-caption">
-              Mostrando as primeiras {preview.rows.length} de {preview.total_rows} linhas;
+              Mostrando as primeiras {preview.rows.length} de{" "}
+              {preview.total_rows.toLocaleString("pt-BR")} linhas;
               a exportação inclui todas.
             </p>
           )}

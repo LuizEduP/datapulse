@@ -11,6 +11,36 @@ export type ValueCount = {
   count: number;
 };
 
+export type BoxStats = {
+  q1: number;
+  median: number;
+  q3: number;
+  whisker_low: number;
+  whisker_high: number;
+  outlier_count: number;
+  outlier_values: number[];
+};
+
+export type Correlation = {
+  columns: string[];
+  matrix: (number | null)[][];
+  total_columns: number;
+};
+
+/** `codes` aponta, linha a linha da amostra, para a posição em `values`. */
+export type CategoryColumn = {
+  name: string;
+  values: string[];
+  codes: (number | null)[];
+};
+
+export type ScatterSample = {
+  columns: string[];
+  rows: (number | null)[][];
+  total_rows: number;
+  categories?: CategoryColumn[];
+};
+
 export type ColumnKind = "number" | "text" | "boolean" | "datetime" | "unknown";
 
 export type ColumnProfile = {
@@ -27,6 +57,7 @@ export type ColumnProfile = {
   median?: number | null;
   top_values?: ValueCount[];
   histogram?: HistogramBin[];
+  box?: BoxStats | null;
 };
 
 export type PreviewCell = string | number | boolean | null;
@@ -42,6 +73,8 @@ export type DatasetAnalysis = {
   duplicate_rows: number;
   profiles: ColumnProfile[];
   preview: Record<string, PreviewCell>[];
+  correlation?: Correlation | null;
+  scatter?: ScatterSample | null;
 };
 
 export const KIND_LABELS: Record<ColumnKind, string> = {

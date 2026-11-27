@@ -10,7 +10,8 @@ import app.models  # noqa: F401  # popula o metadata do Base p/ autogenerate
 config = context.config
 
 # Usa a URL de banco definida nas configurações da aplicação (.env).
-config.set_main_option("sqlalchemy.url", settings.database_url)
+# O "%" é dobrado porque o arquivo de configuração o trata como marcador.
+config.set_main_option("sqlalchemy.url", settings.database_url.replace("%", "%%"))
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)

@@ -1,0 +1,14 @@
+# Nada de segredos, bancos locais ou pastas geradas dentro da imagem.
+**/.env
+**/.env.*
+**/*.db
+**/.venv
+**/node_modules
+**/dist
+**/__pycache__
+**/*.pyc
+**/*.log
+**/*.tsbuildinfo
+**/.pytest_cache
+**/.coverage
+.git

@@ -251,11 +251,14 @@ button.secondary:hover {
 
 .dataset-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
 }
 
 .dataset-meta h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
   margin: 0;
   font-size: 1.25rem;
 }
@@ -320,7 +323,7 @@ button.secondary:hover {
 
 .charts-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
   gap: 1rem;
 }
 
@@ -397,10 +400,30 @@ td.missing {
   color: #7b8794;
 }
 
+.histogram-axis > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.histogram-axis > span:last-child {
+  white-space: nowrap;
+}
+
 .histogram {
   display: flex;
   gap: 4px;
   height: 140px;
+}
+
+/* Contagens longas ficam em pé, todas com a mesma altura para as barras compararem. */
+.histogram.upright {
+  height: 175px;
+}
+
+.histogram.upright .histogram-count {
+  height: 2.9rem;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
 }
 
 .histogram-col {
@@ -447,8 +470,6 @@ td.missing {
   font-size: 0.6rem;
   color: #9aa5b1;
   white-space: nowrap;
-  overflow: hidden;
-  max-width: 100%;
   text-align: center;
 }
 
@@ -488,6 +509,21 @@ td.missing {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 600;
+}
+
+/* Nomes longos: uma linha só para o texto (até duas), barra e contagem embaixo. */
+.top-values.long li {
+  grid-template-columns: 1fr auto;
+  row-gap: 0.15rem;
+}
+
+.top-values.long .top-value-name {
+  grid-column: 1 / -1;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .top-value-track {
@@ -536,6 +572,8 @@ td.missing {
 
 .dataset-link {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -557,6 +595,23 @@ td.missing {
 .dataset-link:hover strong {
   text-decoration: underline;
   color: #2f80ed;
+}
+
+/* No celular, "Remover" desce para não espremer o nome e os números da base. */
+@media (max-width: 520px) {
+  .dataset-list li {
+    flex-wrap: wrap;
+  }
+
+  .dataset-list li > .dataset-link {
+    flex-basis: calc(100% - 44px);
+  }
+
+  .dataset-list li > button.secondary {
+    margin-left: auto;
+    padding: 0.3rem 0.75rem;
+    font-size: 0.8rem;
+  }
 }
 
 /* ---- Modal de exportação (Spec 0057) ---- */
@@ -761,4 +816,753 @@ td.missing {
 .modal-footer button.primary:disabled {
   background: #9bbff0;
   cursor: not-allowed;
+}
+
+/* ---- Login Google, abas e compartilhamento (Spec 0059) ---- */
+
+.google-button {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.5rem;
+  border-bottom: 1px solid #cbd2d9;
+}
+
+.tabs button {
+  padding: 0.6rem 1rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #52606d;
+  background: none;
+  border: none;
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+}
+
+.tabs button.active {
+  color: #1f6fd6;
+  border-bottom-color: #2f80ed;
+}
+
+textarea,
+input[type="search"] {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.6rem 0.7rem;
+  font: inherit;
+  font-size: 0.9rem;
+  border: 1px solid #cbd2d9;
+  border-radius: 8px;
+}
+
+textarea {
+  resize: vertical;
+}
+
+.upload-card input[type="file"] {
+  padding: 0.55rem;
+  border: 1px dashed #cbd2d9;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.button-row {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.user-text {
+  margin: 0 0 0.75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.avatar {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #e6f0fb;
+  color: #1f6fd6;
+  font-weight: 700;
+}
+
+.dataset-link {
+  min-width: 0;
+}
+
+.dataset-link .dataset-summary {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.comment-list {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+
+.comment-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid #e4e7eb;
+}
+
+.comment-list li > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.comment-list .user-text {
+  margin: 0;
+}
+
+.comment-meta {
+  margin: 0 0 0.25rem;
+  font-size: 0.8rem;
+  color: #52606d;
+}
+
+.panel form button {
+  margin-top: 0.5rem;
+}
+
+.dataset-meta {
+  flex-wrap: wrap;
+}
+
+/* ---- Boxplot, correlação e dispersão (Spec 0060) ---- */
+
+details {
+  margin-top: 0.75rem;
+}
+
+summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: #52606d;
+}
+
+.boxplot-list {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+
+.boxplot-head strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.boxplot-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  font-size: 0.85rem;
+}
+
+.boxplot-head span,
+.boxplot-scale {
+  color: #52606d;
+}
+
+.boxplot-track {
+  position: relative;
+  height: 28px;
+  margin: 0.25rem 6px 0;
+}
+
+.boxplot-track span {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+.boxplot-whisker {
+  top: 13px;
+  height: 2px;
+  background: #52606d;
+}
+
+.boxplot-cap {
+  top: 8px;
+  width: 2px;
+  height: 12px;
+  margin-left: -1px;
+  background: #52606d;
+}
+
+.boxplot-box {
+  top: 5px;
+  height: 18px;
+  min-width: 2px;
+  border-radius: 4px;
+  background: #84b9f3;
+}
+
+.boxplot-median {
+  top: 5px;
+  width: 3px;
+  height: 18px;
+  margin-left: -1.5px;
+  background: #0e3d7e;
+}
+
+.boxplot-outlier {
+  top: 8px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  background: #2f80ed;
+}
+
+.boxplot-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel .heatmap {
+  width: auto;
+  border-collapse: separate;
+  border-spacing: 2px;
+}
+
+.panel .heatmap th,
+.panel .heatmap td {
+  padding: 0;
+  border: none;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.panel .heatmap th {
+  max-width: 150px;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Sem a largura mínima, nomes longos quebrariam letra por letra. */
+.panel .heatmap tbody th {
+  min-width: 130px;
+}
+
+.panel .heatmap tbody tr:hover {
+  background: none;
+}
+
+.heatmap button,
+.heatmap-self {
+  display: block;
+  width: 100%;
+  min-width: 56px;
+  padding: 0.55rem 0.25rem;
+  font: inherit;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  border: none;
+  border-radius: 4px;
+}
+
+.heatmap button {
+  cursor: pointer;
+}
+
+.heatmap button:hover,
+.heatmap button:focus-visible,
+.heatmap button.active {
+  outline: 2px solid #191919;
+  outline-offset: -2px;
+}
+
+.heatmap-self {
+  color: #7b8794;
+  background: #f5f7fa;
+}
+
+.heatmap-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  font-size: 0.75rem;
+  color: #52606d;
+}
+
+.heatmap-scale {
+  width: 140px;
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(to right, #dc3c3d, #efefef, #2370cd);
+}
+
+.axis-pickers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.axis-pickers label {
+  display: grid;
+  grid-template-columns: minmax(0, auto);
+  gap: 0.25rem;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 0.8rem;
+  color: #52606d;
+}
+
+.axis-pickers select {
+  max-width: 100%;
+  padding: 0.4rem 0.5rem;
+  font: inherit;
+  border: 1px solid #cbd2d9;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.axis-title {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #52606d;
+  overflow-wrap: anywhere;
+}
+
+.axis-title.end {
+  text-align: right;
+}
+
+.scatter-box {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+
+.scatter-box svg {
+  display: block;
+}
+
+.scatter-box text {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  fill: #666666;
+}
+
+.scatter-box .gridline {
+  stroke: #e7e7e7;
+}
+
+.scatter-box .baseline {
+  stroke: #c2c2c2;
+}
+
+.scatter-point {
+  fill: #2f80ed;
+  fill-opacity: 0.75;
+  stroke: #ffffff;
+  stroke-width: 2;
+}
+
+.scatter-active {
+  fill: #0e3d7e;
+  stroke: #ffffff;
+  stroke-width: 2;
+}
+
+.chart-tooltip {
+  position: absolute;
+  display: grid;
+  max-width: 45%;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.75rem;
+  color: #52606d;
+  background: #ffffff;
+  border: 1px solid #cbd2d9;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  pointer-events: none;
+  transform: translate(12px, -50%);
+  overflow-wrap: anywhere;
+}
+
+.chart-tooltip.left {
+  transform: translate(calc(-100% - 12px), -50%);
+}
+
+.chart-tooltip strong {
+  color: #191919;
+}
+
+/* ---- Escolha de colunas e dispersão 3D (Spec 0061) ---- */
+
+.column-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  max-height: 11rem;
+  margin-top: 0.75rem;
+  padding: 2px;
+  overflow-y: auto;
+}
+
+.column-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 100%;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.85rem;
+  border: 1px solid #cbd2d9;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.column-chip.checked {
+  border-color: #2f80ed;
+  background: #e6f0fb;
+}
+
+.column-chip input {
+  margin: 0;
+}
+
+.column-chip span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.column-chip:has(input:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.picker-actions,
+.view-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.picker-actions {
+  margin-top: 0.75rem;
+  font-size: 0.8rem;
+  color: #52606d;
+}
+
+.view-controls {
+  margin-bottom: 0.75rem;
+}
+
+.picker-actions button.secondary,
+.view-controls button.secondary {
+  min-width: 2.5rem;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.85rem;
+}
+
+.scatter3d-box {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+
+.scatter3d-box svg {
+  display: block;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.scatter3d-box svg:active {
+  cursor: grabbing;
+}
+
+.scatter3d-box text {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  fill: #666666;
+}
+
+.scatter3d-box .axis-name {
+  font-weight: 600;
+  fill: #1f2933;
+}
+
+.scatter3d-box .gridline {
+  stroke: #e7e7e7;
+}
+
+.scatter3d-box .edge {
+  stroke: #c2c2c2;
+}
+
+.scatter3d-box .dropline {
+  stroke: #0e3d7e;
+  stroke-dasharray: 3 3;
+}
+
+.scatter3d-box .shadow {
+  fill: #0e3d7e;
+}
+
+.scatter3d-point {
+  fill: #2f80ed;
+  stroke: #ffffff;
+  stroke-width: 1;
+}
+
+/* Nomes de coluna longos quebram em vez de alargar a página no celular. */
+.panel h3 {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
+.charts-grid > .panel {
+  min-width: 0;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  font-size: 0.8rem;
+  list-style: none;
+  color: #52606d;
+}
+
+.chart-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chart-swatch {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border: 2px solid;
+  border-radius: 50%;
+}
+
+.chart-legend-count {
+  flex: none;
+  white-space: nowrap;
+  color: #7b8794;
+}
+
+/* ---- Aba Explorar em caixas (Spec 0059) ---- */
+
+.explore h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  font-size: 1.05rem;
+}
+
+.dataset-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 1rem;
+}
+
+.dataset-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 1.1rem;
+  background: #ffffff;
+  border: 1px solid #e4e7eb;
+  border-radius: 12px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.dataset-card:hover {
+  border-color: #84b9f3;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.1);
+}
+
+.dataset-card.active {
+  border-color: #2f80ed;
+  background: #f4f9ff;
+}
+
+.dataset-card:has(.card-title:focus-visible) {
+  outline: 2px solid #2f80ed;
+  outline-offset: 2px;
+}
+
+.card-author {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.card-author .avatar {
+  width: 48px;
+  height: 48px;
+  font-size: 1.2rem;
+  object-fit: cover;
+}
+
+.card-author div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.card-author div strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-author div span {
+  font-size: 0.8rem;
+  color: #7b8794;
+}
+
+.card-title {
+  padding: 0;
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #1f2933;
+  text-align: left;
+  overflow-wrap: anywhere;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.card-title::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+}
+
+.card-title:focus-visible {
+  outline: none;
+}
+
+.card-description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  margin: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+  color: #52606d;
+}
+
+.card-description.empty {
+  color: #9aa5b1;
+  font-style: italic;
+}
+
+.card-columns {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.card-columns li {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0.15rem 0.55rem;
+  font-size: 0.75rem;
+  color: #52606d;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: #f0f3f7;
+  border-radius: 999px;
+}
+
+/* Empurra números e rodapé para a base, alinhando as caixas da mesma linha. */
+.card-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: auto 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid #e4e7eb;
+  text-align: center;
+}
+
+.card-stats div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.card-stats dt {
+  font-size: 0.75rem;
+  color: #7b8794;
+}
+
+.card-stats dd {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2rem;
+}
+
+.card-format {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #7b8794;
+}
+
+/* Fica acima da área clicável da caixa. */
+.card-footer button.secondary {
+  position: relative;
+  z-index: 1;
+  padding: 0.3rem 0.75rem;
+  font-size: 0.8rem;
 }

@@ -1,9 +1,17 @@
 """Schemas de datasets, consulta e exportação (Specs 0056/0057)."""
 
-from datetime import datetime
-from typing import Any, Literal
+from datetime import datetime, timezone
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
 from app.schemas.analysis import DatasetAnalysis
 
@@ -52,10 +60,37 @@ class DatasetFilter(BaseModel):
         return self
 
 
-class DatasetOut(BaseModel):
-    """Metadados de um dataset persistido, para a listagem do dashboard."""
+MAX_TEXT_LENGTH = 5000
+
+
+def _as_utc(value: datetime) -> datetime:
+    """O SQLite devolve datas UTC sem fuso; marca o fuso para o navegador converter."""
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+UtcDatetime = Annotated[datetime, AfterValidator(_as_utc)]
+
+
+def _without_nul(value: Any) -> Any:
+    """O PostgreSQL não guarda o caractere nulo em colunas de texto."""
+    return value.replace("\x00", "") if isinstance(value, str) else value
+
+
+NoNul = BeforeValidator(_without_nul)
+
+
+class PublicUser(BaseModel):
+    """O que um usuário vê sobre outro (sem e-mail)."""
 
     model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    picture: str | None = None
+
+
+class DatasetOut(BaseModel):
+    """Metadados de um dataset persistido, para as listagens do dashboard."""
 
     id: int
     filename: str
@@ -64,7 +99,35 @@ class DatasetOut(BaseModel):
     row_count: int
     column_count: int
     column_names: list[str]
-    created_at: datetime
+    description: str
+    owner: PublicUser | None  # None = base do sistema (Iris)
+    is_owner: bool
+    comment_count: int
+    created_at: UtcDatetime
+
+
+class DatasetUpdate(BaseModel):
+    """Edição da análise escrita pelo dono da base."""
+
+    description: Annotated[
+        str, StringConstraints(strip_whitespace=True, max_length=MAX_TEXT_LENGTH), NoNul
+    ]
+
+
+class CommentCreate(BaseModel):
+    body: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_TEXT_LENGTH),
+        NoNul,
+    ]
+
+
+class CommentOut(BaseModel):
+    id: int
+    body: str
+    author: PublicUser
+    can_delete: bool
+    created_at: UtcDatetime
 
 
 class DatasetCreated(BaseModel):
@@ -99,7 +162,7 @@ class DatasetExportRequest(DatasetQueryRequest):
 class ExportPresetCreate(BaseModel):
     """Payload para salvar um preset de exportação (Spec 0057)."""
 
-    name: str = Field(min_length=1, max_length=100)
+    name: Annotated[str, Field(min_length=1, max_length=100), NoNul]
     columns: list[str] | None = None
     filters: list[DatasetFilter] = Field(default_factory=list)
     format: ExportFormat = "csv"

@@ -258,3 +258,113 @@ class TestPresets:
         response = client.delete(f"{DATASETS_URL}/{outro_id}/presets/{preset_id}")
 
         assert response.status_code == 404
+
+
+class TestCompartilhamento:
+    """Spec 0059 — toda base é visível; só o dono altera."""
+
+    def _publish(self, client, description="Análise das idades por estado") -> int:
+        response = client.post(
+            DATASETS_URL,
+            files={"file": ("pessoas.csv", CSV_PESSOAS.encode("utf-8"), "text/csv")},
+            data={"description": description},
+        )
+        assert response.status_code == 201
+        return response.json()["dataset"]["id"]
+
+    def test_outro_usuario_ve_analisa_e_exporta(self, client, other_headers):
+        dataset_id = self._publish(client)
+
+        listed = client.get(DATASETS_URL, headers=other_headers).json()
+        assert listed[0]["description"] == "Análise das idades por estado"
+        assert listed[0]["owner"]["name"] == "Ana Souza"
+        assert "email" not in listed[0]["owner"]
+        assert listed[0]["is_owner"] is False
+        base = f"{DATASETS_URL}/{dataset_id}"
+        assert client.get(f"{base}/analysis", headers=other_headers).status_code == 200
+        export = client.post(f"{base}/export", json={}, headers=other_headers)
+        assert export.status_code == 200
+
+    def test_outro_usuario_nao_edita_nem_remove(self, client, other_headers):
+        url = f"{DATASETS_URL}/{self._publish(client)}"
+
+        patched = client.patch(url, json={"description": "x"}, headers=other_headers)
+        assert patched.status_code == 403
+        assert client.delete(url, headers=other_headers).status_code == 403
+        assert client.get(url).status_code == 200
+
+    def test_dono_edita_a_analise(self, client):
+        url = f"{DATASETS_URL}/{self._publish(client)}"
+
+        response = client.patch(url, json={"description": "  Nova análise  "})
+
+        assert response.json()["description"] == "Nova análise"
+
+    def test_escopo_mine_e_busca_sem_acento(self, client, other_headers):
+        self._publish(client)
+
+        mine = client.get(f"{DATASETS_URL}?scope=mine", headers=other_headers)
+        assert mine.json() == []
+        for term in ["analise", "ESTADO", "ana souza", "pessoas"]:
+            found = client.get(DATASETS_URL, params={"q": term}, headers=other_headers)
+            assert len(found.json()) == 1, term
+        assert client.get(DATASETS_URL, params={"q": "inexistente"}).json() == []
+
+    def test_comentarios_e_permissoes(self, client, other_headers):
+        dataset_id = self._publish(client)
+        url = f"{DATASETS_URL}/{dataset_id}/comments"
+
+        created = client.post(url, json={"body": "Boa base!"}, headers=other_headers)
+        assert created.status_code == 201
+        assert created.json()["author"]["name"] == "Bruno Lima"
+        own = client.post(url, json={"body": "Obrigada"}).json()
+
+        assert [item["body"] for item in client.get(url).json()] == ["Boa base!", "Obrigada"]
+        assert client.get(f"{DATASETS_URL}/{dataset_id}").json()["comment_count"] == 2
+        # Quem não é autor do comentário nem dono da base não exclui.
+        assert client.delete(f"{url}/{own['id']}", headers=other_headers).status_code == 403
+        # O dono da base pode moderar.
+        assert client.delete(f"{url}/{created.json()['id']}").status_code == 204
+
+    def test_comentario_vazio_retorna_422(self, client):
+        url = f"{DATASETS_URL}/{self._publish(client)}/comments"
+        assert client.post(url, json={"body": "   "}).status_code == 422
+
+    def test_presets_sao_privados(self, client, other_headers):
+        url = f"{DATASETS_URL}/{self._publish(client)}/presets"
+        preset_id = client.post(url, json={"name": "meu", "format": "csv"}).json()["id"]
+
+        assert client.get(url, headers=other_headers).json() == []
+        assert client.delete(f"{url}/{preset_id}", headers=other_headers).status_code == 404
+
+    def test_iris_nao_pode_ser_removida(self, client):
+        dataset = client.post(f"{DATASETS_URL}/iris").json()["dataset"]
+
+        assert dataset["owner"] is None
+        assert client.delete(f"{DATASETS_URL}/{dataset['id']}").status_code == 403
+
+    def test_planilha_que_quebra_a_analise_nao_e_publicada(self, client, monkeypatch):
+        def broken(*_args, **_kwargs):
+            raise ValueError("falha na análise")
+
+        monkeypatch.setattr("app.routers.datasets.analyze_dataframe", broken)
+
+        response = _upload(client)
+
+        assert response.status_code == 400
+        assert client.get(DATASETS_URL).json() == []
+
+    def test_export_nao_entrega_formulas(self, client):
+        content = b'texto,valor\n=1+1,-5\n"@SOMA(A1)",2\n'
+        dataset_id = _upload(client, content=content).json()["dataset"]["id"]
+        url = f"{DATASETS_URL}/{dataset_id}/export"
+
+        csv_text = client.post(url, json={}).content.decode("utf-8-sig")
+        assert "'=1+1,-5" in csv_text
+        assert "'@SOMA(A1)" in csv_text
+
+        xlsx = client.post(url, json={"format": "xlsx"}).content
+        from openpyxl import load_workbook
+
+        cell = load_workbook(io.BytesIO(xlsx)).active["A2"]
+        assert (cell.value, cell.data_type) == ("=1+1", "s")

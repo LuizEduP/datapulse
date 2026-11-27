@@ -1,31 +1,59 @@
-"""Funções de segurança: hash de senha e emissão de tokens JWT.
+"""Segurança: validação do login Google e sessão JWT da API (Spec 0059).
 
-Spec 0004 — o login emite um par de tokens:
-- access token: 15 minutos (configurável).
-- refresh token: 7 dias (configurável) — a renovação via `POST /auth/refresh`
-  chega na Spec 0006.
+Fluxo: o navegador recebe do Google um *ID token*; a API confere assinatura,
+destinatário (`aud`), emissor (`iss`) e validade, e então emite o seu próprio
+access token, exigido nas demais rotas.
 """
 
 from datetime import datetime, timedelta, timezone
 
-import bcrypt
 import jwt
+from jwt import PyJWKClient
+from jwt.exceptions import PyJWKClientConnectionError
 
 from app.config import settings
 
+GOOGLE_CERTS_URL = "https://www.googleapis.com/oauth2/v3/certs"
+GOOGLE_ISSUERS = ("accounts.google.com", "https://accounts.google.com")
 
-def hash_password(password: str) -> str:
-    """Gera o hash bcrypt de uma senha em texto puro."""
-    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+# Guarda as chaves públicas do Google em cache entre requisições.
+_google_keys = PyJWKClient(GOOGLE_CERTS_URL)
 
 
-def verify_password(password: str, hashed_password: str) -> bool:
-    """Verifica se a senha em texto puro corresponde ao hash armazenado."""
-    return bcrypt.checkpw(password.encode("utf-8"), hashed_password.encode("utf-8"))
+class InvalidGoogleToken(ValueError):
+    """O ID token não passou na verificação."""
+
+
+class GoogleUnavailable(RuntimeError):
+    """Não foi possível baixar as chaves públicas do Google."""
+
+
+def verify_google_token(credential: str) -> dict:
+    """Valida o ID token do Google e devolve os dados (claims) do usuário."""
+    try:
+        key = _google_keys.get_signing_key_from_jwt(credential).key
+        claims = jwt.decode(
+            credential,
+            key,
+            algorithms=["RS256"],
+            audience=settings.google_client_id,
+            options={"require": ["exp", "iat", "aud", "iss", "sub"]},
+            leeway=10,
+        )
+    except PyJWKClientConnectionError as exc:
+        raise GoogleUnavailable() from exc
+    except jwt.PyJWTError as exc:
+        raise InvalidGoogleToken() from exc
+
+    if claims["iss"] not in GOOGLE_ISSUERS:
+        raise InvalidGoogleToken()
+    if not claims.get("email") or claims.get("email_verified") not in (True, "true"):
+        raise InvalidGoogleToken()
+    return claims
 
 
 def create_access_token(subject: str) -> str:
-    """Emite um access token JWT de curta duração para o usuário `subject`."""
+    """Emite o access token JWT da API para o usuário `subject`."""
     now = datetime.now(timezone.utc)
     payload = {
         "sub": subject,
@@ -36,13 +64,14 @@ def create_access_token(subject: str) -> str:
     return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
 
 
-def create_refresh_token(subject: str) -> str:
-    """Emite um refresh token JWT de longa duração para o usuário `subject`."""
-    now = datetime.now(timezone.utc)
-    payload = {
-        "sub": subject,
-        "type": "refresh",
-        "iat": now,
-        "exp": now + timedelta(days=settings.refresh_token_expire_days),
-    }
-    return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
+def decode_access_token(token: str) -> int:
+    """Devolve o id do usuário de um access token válido (senão, levanta erro)."""
+    payload = jwt.decode(
+        token,
+        settings.jwt_secret_key,
+        algorithms=[settings.jwt_algorithm],
+        options={"require": ["exp", "sub"]},
+    )
+    if payload.get("type") != "access":
+        raise jwt.InvalidTokenError("tipo de token inválido")
+    return int(payload["sub"])

@@ -23,6 +23,43 @@ class ValueCount(BaseModel):
     count: int
 
 
+class BoxStats(BaseModel):
+    """Resumo para o boxplot de uma coluna numérica contínua."""
+
+    q1: float
+    median: float
+    q3: float
+    whisker_low: float
+    whisker_high: float
+    outlier_count: int
+    outlier_values: list[float] = []
+
+
+class Correlation(BaseModel):
+    """Matriz de correlação entre colunas numéricas (None = sem pares válidos)."""
+
+    columns: list[str]
+    matrix: list[list[float | None]]
+    total_columns: int
+
+
+class CategoryColumn(BaseModel):
+    """Categorias das linhas amostradas, usadas para colorir os pontos."""
+
+    name: str
+    values: list[str]
+    codes: list[int | None]
+
+
+class ScatterSample(BaseModel):
+    """Amostra de linhas das colunas numéricas, para o gráfico de dispersão."""
+
+    columns: list[str]
+    rows: list[list[float | None]]
+    total_rows: int
+    categories: list[CategoryColumn] = []
+
+
 class ColumnProfile(BaseModel):
     """Perfil estatístico de uma coluna do dataset."""
 
@@ -43,6 +80,7 @@ class ColumnProfile(BaseModel):
     top_values: list[ValueCount] = []
     # Histograma com bordas redondas — apenas colunas numéricas contínuas.
     histogram: list[HistogramBin] = []
+    box: BoxStats | None = None
 
 
 class DatasetAnalysis(BaseModel):
@@ -60,3 +98,5 @@ class DatasetAnalysis(BaseModel):
     duplicate_rows: int
     profiles: list[ColumnProfile]
     preview: list[dict]
+    correlation: Correlation | None = None
+    scatter: ScatterSample | None = None

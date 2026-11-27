@@ -8,13 +8,13 @@ Spec 0007 — Dashboard de análise:
 A leitura do arquivo é compartilhada com a Spec 0056 via `app.core.files`,
 mantendo as mesmas mensagens de erro (e os mesmos códigos HTTP) desta Spec.
 
-Observação: por enquanto as rotas são abertas (como as de auth no MVP);
-o isolamento por usuário/JWT vem na Spec 0006+.
+As rotas exigem usuário logado (Spec 0059).
 """
 
-from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 
 from app.core.analysis import analyze_dataframe, load_iris_dataset
+from app.core.deps import get_current_user
 from app.core.files import (
     FileTooLargeError,
     InvalidTableError,
@@ -23,7 +23,9 @@ from app.core.files import (
 )
 from app.schemas.analysis import DatasetAnalysis
 
-router = APIRouter(prefix="/analysis", tags=["analysis"])
+router = APIRouter(
+    prefix="/analysis", tags=["analysis"], dependencies=[Depends(get_current_user)]
+)
 
 
 @router.get(
