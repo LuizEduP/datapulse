@@ -1,11 +1,147 @@
 # DataPulse
 
-SaaS de análise e limpeza de bases de dados: envie uma planilha (CSV/XLSX) e
-receba, em segundos, um **perfil completo por coluna**, gráficos de distribuição,
-detecção de problemas (valores ausentes, linhas duplicadas) e **exportação
-filtrada** em CSV/XLSX com presets reutilizáveis.
+Análise de bases de dados na web: envie uma planilha (CSV ou XLSX) e receba o
+perfil de cada coluna, gráficos, os problemas encontrados e a exportação
+filtrada.
 
-## Funcionalidades
+**Site no ar:** <https://datapulseproduction.up.railway.app> (entrada com conta
+Google)
+
+## Equipe
+
+| Integrante | Papel | RM |
+|------------|-------|----|
+| Thiago Zandonade Fernandes | P.O. | 06010263 |
+| Rafael Chagas Martins | Scrum Master | 06010486 |
+| Luiz Eduardo Pontes da Rosa | Desenvolvedor | 06010412 |
+| Gabriel Castor de Oliveira | Desenvolvedor | 06009642 |
+| Gabriel Lepsch Monteiro | Desenvolvedor | 02001770 |
+| Lucas Oliveira dos Santos | QA (testes) | 06010486 |
+| Gabriel Ribeiro Rodrigues Dutra | QA (testes) | 06010603 |
+
+## Situação-problema
+
+Escolhemos o problema da **preparação de dados**. Antes de analisar uma base, é
+preciso conferir os tipos das colunas, contar registros e procurar valores
+vazios, linhas duplicadas e valores fora do padrão. Esse trabalho:
+
+- consome boa parte do tempo de quem analisa dados;
+- se repete a cada base nova;
+- costuma exigir código, e muitas equipes pequenas não têm uma ferramenta
+  própria para isso.
+
+O público principal são analistas e cientistas de dados que recebem planilhas
+variadas e precisam entender rapidamente o que há nelas. A análise completa do
+problema está no [documento de visão](docs/visao-do-produto.md).
+
+## Descrição do MVP
+
+O MVP ataca a etapa de **diagnóstico**: a pessoa entra com a conta Google, envia
+um arquivo de até 10 MB e vê o resultado na hora.
+
+- **Resumo da base:** linhas, colunas, células vazias e linhas duplicadas.
+- **Perfil por coluna:** tipo, valores ausentes e únicos, média, mínimo e máximo.
+- **Gráficos:** distribuição, boxplot com valores atípicos, correlação e
+  dispersão em 2D e 3D.
+- **Exportação:** escolha de colunas e filtros, com download em CSV ou XLSX.
+- **Compartilhamento:** aba Explorar com as bases de todos e comentários.
+
+**Fora deste MVP**, previsto no [roadmap](docs/roadmap.md): limpeza e
+transformação dos dados, modelos de aprendizado supervisionado, conexão com
+bancos externos e planos pagos.
+
+## Como executar localmente
+
+Para apenas testar, não é preciso instalar nada: use o site no ar. Se o acesso
+estiver restrito, peça à equipe para liberar o seu e-mail.
+
+**Pré-requisitos:** Git, Python 3.11 ou mais novo (a publicação usa o 3.13),
+Node.js 18 ou mais novo (a publicação usa o 22) e uma conta Google.
+
+### 1. Baixar o código
+
+```bash
+git clone https://github.com/LuizEduP/datapulse.git
+cd datapulse
+```
+
+### 2. Criar o ID do cliente Google (uma vez)
+
+1. Abra o [Google Cloud Console](https://console.cloud.google.com/) e crie ou
+   escolha um projeto.
+2. Configure a tela de consentimento (página *Branding* / Marca).
+3. Em *Clients* (Clientes), crie um cliente do tipo **Aplicativo da Web**.
+4. Em **Origens JavaScript autorizadas**, adicione `http://localhost` e
+   `http://localhost:5173`.
+5. Guarde o ID do cliente para o passo 3.
+
+### 3. Backend (porta 8000)
+
+```bash
+cd backend
+python -m venv .venv
+source .venv/Scripts/activate   # Windows (Git Bash)
+# .venv\Scripts\activate        # Windows (PowerShell ou cmd)
+# source .venv/bin/activate     # Linux/macOS
+pip install -r requirements-dev.txt   # inclui as ferramentas de teste
+cp .env.example .env
+```
+
+Abra `backend/.env`, preencha `GOOGLE_CLIENT_ID` e `JWT_SECRET_KEY` (o próprio
+arquivo explica como gerar o segredo) e então rode:
+
+```bash
+alembic upgrade head            # cria ou atualiza o banco local (dev.db)
+uvicorn app.main:app --reload
+```
+
+Nas próximas vezes, basta entrar em `backend`, ativar o ambiente virtual e rodar
+o `uvicorn`. Depois de atualizar o código, rode também `alembic upgrade head`.
+
+- Verificação da API e do banco: http://localhost:8000/health
+- Documentação interativa da API: http://localhost:8000/docs
+
+### 4. Frontend (porta 5173), em outro terminal
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Acesse http://localhost:5173. O site chama a API pelo proxy `/api` do Vite, que
+aponta para `http://localhost:8000`.
+
+### Testes e build
+
+```bash
+# na pasta backend, com o ambiente virtual ativado (usa SQLite em memória)
+python -m pytest -q
+
+# na pasta frontend: conferência de tipos (tsc) e build (vite)
+npm run build
+```
+
+## Informações adicionais
+
+- **Publicação:** o `Dockerfile` junta o site e a API num só serviço, no
+  Railway, com banco PostgreSQL. Passo a passo em
+  [PUBLICAR_NO_RAILWAY.md](PUBLICAR_NO_RAILWAY.md).
+- **Privacidade:** toda base enviada fica visível para quem estiver logado. Os
+  outros veem o nome e a foto de quem enviou, nunca o e-mail. Não envie dados
+  pessoais ou sigilosos.
+- **Limitações conhecidas:** valores como `R$ 10,00` ou `12,5%` são lidos como
+  texto, e a vírgula decimal não é convertida em arquivos separados por
+  tabulação.
+
+### Tecnologias
+
+- **Backend**: Python, FastAPI, SQLAlchemy 2 + Alembic, pandas/numpy,
+  openpyxl (XLSX), PyJWT, SQLite (local) e PostgreSQL (publicado), pytest.
+- **Frontend**: React + TypeScript + Vite, React Router, CSS puro.
+
+<details>
+<summary><b>Funcionalidades em detalhe</b></summary>
 
 ### 1. Login com Google (Spec 0059)
 
@@ -60,7 +196,7 @@ filtrada** em CSV/XLSX com presets reutilizáveis.
 
 ### 3. Bases compartilhadas e comentários (Specs 0056/0059)
 
-- Uploads ficam **salvos** (arquivo + metadados no SQLite), com o nome de quem
+- Uploads ficam **salvos** (arquivo + metadados no banco de dados), com o nome de quem
   enviou e uma análise escrita opcional.
 - **Toda base é pública para usuários logados**: qualquer um pode abrir,
   comentar e baixar. Não envie dados pessoais ou sigilosos.
@@ -84,73 +220,10 @@ filtrada** em CSV/XLSX com presets reutilizáveis.
 - O backend valida colunas e filtros contra o schema real do dataset: coluna
   inexistente → 400 (com o nome da coluna); valor de filtro ausente → 422.
 
-## Como executar localmente
+</details>
 
-### Antes: ID do cliente Google (uma vez)
-
-1. Abra o [Google Cloud Console](https://console.cloud.google.com/) e crie ou
-   escolha um projeto.
-2. Configure a tela de consentimento (página *Branding* / Marca).
-3. Em *Clients* (Clientes), crie um cliente do tipo **Aplicativo da Web**.
-4. Em **Origens JavaScript autorizadas**, adicione `http://localhost` e
-   `http://localhost:5173`.
-5. Copie o ID do cliente para `GOOGLE_CLIENT_ID` em `backend/.env`.
-
-### Backend (porta 8000)
-
-```bash
-cd backend
-python -m venv .venv
-source .venv/Scripts/activate   # Windows (Git Bash)
-# .venv\Scripts\activate        # Windows (PowerShell ou cmd)
-# source .venv/bin/activate     # Linux/macOS
-pip install -r requirements-dev.txt   # inclui as ferramentas de teste
-cp .env.example .env            # preencha GOOGLE_CLIENT_ID e JWT_SECRET_KEY
-alembic upgrade head            # aplica as migrações (cria ou atualiza dev.db)
-uvicorn app.main:app --reload
-```
-
-Na primeira vez rode **todo** o bloco (dependências + migrações); depois basta:
-
-```bash
-cd backend
-./.venv/Scripts/python.exe -m uvicorn app.main:app --reload
-```
-
-- Health check: http://localhost:8000/health (confere API + banco)
-- Swagger (docs interativos): http://localhost:8000/docs
-
-### Frontend (porta 5173)
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Acesse http://localhost:5173 (login em `/login`). A SPA chama a API pelo proxy
-`/api` configurado no Vite → `http://localhost:8000`.
-
-### Testes e build
-
-```bash
-# backend — pytest + SQLite em memória, sem tocar no dev.db
-cd backend
-./.venv/Scripts/python.exe -m pytest -q
-
-# frontend — type-check (tsc) + bundle (vite)
-cd frontend
-npm run build
-```
-
----
-
-## Publicação
-
-O `Dockerfile` da raiz junta o site e a API num só serviço, com PostgreSQL. O
-passo a passo está em [PUBLICAR_NO_RAILWAY.md](PUBLICAR_NO_RAILWAY.md).
-
-## Arquitetura e fluxo dos dados
+<details>
+<summary><b>Arquitetura, fluxo dos dados e rotas da API</b></summary>
 
 ```
 Navegador (React SPA, porta 5173)
@@ -163,7 +236,8 @@ FastAPI (porta 8000)
    ▼
 pandas  →  lê CSV/XLSX, perfis por coluna, histogramas, duplicatas
    ▼
-SQLite (dev.db, inclui os arquivos enviados)   ← migrações com Alembic
+SQLite no computador (dev.db) ou PostgreSQL no site publicado
+   (guardam também os arquivos enviados)       ← migrações com Alembic
 ```
 
 Fluxo de um upload: `POST /datasets` → `read_table()` valida extensão e lê a
@@ -198,7 +272,10 @@ e devolve amostra+total (query) ou o arquivo inteiro CSV/XLSX (export).
 Com exceção de `/health` e `/auth/*`, as rotas exigem
 `Authorization: Bearer <token>`.
 
-## Estrutura do projeto
+</details>
+
+<details>
+<summary><b>Estrutura do projeto</b></summary>
 
 ```
 backend/
@@ -230,13 +307,9 @@ docs/
 Dockerfile             # imagem usada na publicação
 ```
 
-## Stack
+</details>
 
-- **Backend**: Python, FastAPI, SQLAlchemy 2 + Alembic, pandas/numpy,
-  openpyxl (XLSX), PyJWT, SQLite (default), pytest.
-- **Frontend**: React + TypeScript + Vite, React Router, CSS puro.
-
-## Documentação
+### Documentação
 
 - [Visão do Produto](docs/visao-do-produto.md)
 - [Roadmap de Desenvolvimento](docs/roadmap.md)
@@ -244,4 +317,3 @@ Dockerfile             # imagem usada na publicação
   0056 persistência de bases, 0057 exportação customizada,
   0059 login Google e compartilhamento, 0060 leitura brasileira e gráficos,
   0061 escolha de colunas e gráfico 3D, 0062 publicação no Railway
-
