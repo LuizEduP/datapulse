@@ -12,7 +12,7 @@ Google)
 | Integrante | Papel | RM |
 |------------|-------|----|
 | Thiago Zandonade Fernandes | P.O. | 06010263 |
-| Rafael Chagas Martins | Scrum Master | 06010486 |
+| Rafael Chagas Martins | Scrum Master | 06006750 |
 | Luiz Eduardo Pontes da Rosa | Desenvolvedor | 06010412 |
 | Gabriel Castor de Oliveira | Desenvolvedor | 06009642 |
 | Gabriel Lepsch Monteiro | Desenvolvedor | 02001770 |
